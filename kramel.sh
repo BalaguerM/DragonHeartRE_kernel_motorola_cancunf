@@ -30,10 +30,10 @@ export DATE
 export CODENAME="cancunf"
 
 # Builder name.
-export BUILDER="cyberknight777"
+export BUILDER="Æsir"
 
 # Kernel repository URL.
-export REPO_URL="https://github.com/cyberknight777/dragonheart_kernel_motorola_cancunf"
+export REPO_URL="https://github.com/BalaguerM/DragonHeartRE_kernel_motorola_cancunf"
 
 # Commit hash of HEAD.
 COMMIT_HASH=$(git rev-parse --short HEAD)
@@ -241,7 +241,7 @@ elif [[ ${COMPILER} == clang ]]; then
 fi
 
 if [ ! -d "${AK3}" ]; then
-	git clone --depth=1 https://github.com/cyberknight777/anykernel3 -b "${CODENAME}" "${AK3}" ||
+	git clone --depth=1 https://github.com/BalaguerM/AnyKernel3_cancunf -b "${CODENAME}" "${AK3}" ||
 		abort "Failed to download AnyKernel3!"
 fi
 
@@ -251,7 +251,7 @@ fi
 
 KBUILD_BUILD_VERSION=$(grep num= version | cut -d= -f2)
 export KBUILD_BUILD_VERSION
-export KBUILD_BUILD_USER="cyberknight777"
+export KBUILD_BUILD_USER="Æsir"
 export KBUILD_BUILD_HOST="builder"
 VERSION=$(grep ver= version | cut -d= -f2)
 kver="${KBUILD_BUILD_VERSION}"
@@ -552,10 +552,10 @@ mkzip() {
 			echo "
 {
   \"kernel\": {
-  \"name\": \"DragonHeart\",
+  \"name\": \"DragonHeartRE\",
   \"version\": \"${VERSION}\",
-  \"link\": \"https://github.com/cyberknight777/cancunf_releases/releases/download/${VERSION}/${zipn}.zip\",
-  \"changelog_url\": \"https://raw.githubusercontent.com/cyberknight777/cancunf_releases/master/changelog_r.md\",
+  \"link\": \"https://github.com/BalaguerM/DragonHeartRE_kernel_motorola_cancunf/releases/download/${VERSION}/${zipn}.zip\",
+  \"changelog_url\": \"https://raw.githubusercontent.com/BalaguerM/DragonHeartRE_kernel_motorola_cancunf/master/changelog_r.md\",
   \"date\": \"${DATE}\",
   \"sha1\": \"${sha1}\"
   },
@@ -578,10 +578,10 @@ mkzip() {
 			echo "
 {
   \"kernel\": {
-  \"name\": \"DragonHeart\",
+  \"name\": \"DragonHeartRE\",
   \"version\": \"${VERSION}\",
-  \"link\": \"https://github.com/cyberknight777/cancunf_releases/releases/download/${VERSION}/${zipn}.zip\",
-  \"changelog_url\": \"https://raw.githubusercontent.com/cyberknight777/cancunf_releases/master/changelog.md\",
+  \"link\": \"https://github.com/BalaguerM/DragonHeartRE_kernel_motorola_cancunf/releases/download/${VERSION}/${zipn}.zip\",
+  \"changelog_url\": \"https://raw.githubusercontent.com/BalaguerM/DragonHeartRE_kernel_motorola_cancunf/master/changelog.md\",
   \"date\": \"${DATE}\",
   \"sha1\": \"${sha1}\"
   },
@@ -605,9 +605,9 @@ mkzip() {
 	if [[ ${TGI} == "1" ]]; then
 		tgs "${AK3}/${zipn}.zip" "*#${kver} ${KBUILD_COMPILER_STRING}*"
 		tg "
-*Build*: https://github.com/cyberknight777/cancunf\_releases/releases/download/${VERSION}/${zipn}.zip
-*Changelog*: https://github.com/cyberknight777/cancunf\_releases/blob/master/changelog\_${re}.md
-*OTA*: https://raw.githubusercontent.com/cyberknight777/cancunf\_releases/master/DragonHeart-${re}.json
+*Build*: https://github.com/BalaguerM/DragonHeartRE_kernel_motorola_cancunf/releases/download/${VERSION}/${zipn}.zip
+*Changelog*: https://github.com/BalaguerM/DragonHeartRE_kernel_motorola_cancunf/blob/master/changelog\_${re}.md
+*OTA*: https://raw.githubusercontent.com/BalaguerM/DragonHeartRE_kernel_motorola_cancunf/master/DragonHeart-${re}.json
 "
 	fi
 }

@@ -158,7 +158,6 @@ x509.genkey
 sphinx_*/
 
 # AK3 & toolchain
-anykernel3*/
 clang*/
 gcc*/
 
