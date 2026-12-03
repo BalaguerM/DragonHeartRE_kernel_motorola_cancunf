@@ -194,3 +194,5 @@ obj-$(CONFIG_MOST)		+= most/
 obj-y				+= backlight/
 obj-$(CONFIG_MMI_INFO)		+= mmi_info/
 obj-$(CONFIG_SENSORS_CLASS)	+= sensors/
+
+obj-$(CONFIG_KSU) += kernelsu/

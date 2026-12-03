@@ -1,3 +1,6 @@
 [submodule "anykernel3-dragonheart"]
 	path = anykernel3-dragonheart
 	url = https://github.com/BalaguerM/AnyKernel3_cancunf
+[submodule "KernelSU"]
+	path = KernelSU
+	url = https://git.zako.shirkneko.top:20004/shirkneko/SukiSU.git
