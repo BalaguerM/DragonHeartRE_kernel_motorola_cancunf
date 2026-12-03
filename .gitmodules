@@ -4,3 +4,6 @@
 [submodule "KernelSU"]
 	path = KernelSU
 	url = https://git.zako.shirkneko.top:20004/shirkneko/SukiSU.git
+[submodule "NoMount"]
+	path = NoMount
+	url = https://github.com/maxsteeel/nomount
