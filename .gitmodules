@@ -7,3 +7,6 @@
 [submodule "NoMount"]
 	path = NoMount
 	url = https://github.com/maxsteeel/nomount
+[submodule "drivers/net/can/usb-can-2-module"]
+	path = drivers/net/can/usb-can-2-module
+	url = https://github.com/BalaguerM/usb-can-2-module-fix
