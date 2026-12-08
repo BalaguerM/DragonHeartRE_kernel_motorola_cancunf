@@ -255,7 +255,7 @@ export KBUILD_BUILD_USER="Æsir"
 export KBUILD_BUILD_HOST="builder"
 VERSION=$(grep ver= version | cut -d= -f2)
 kver="${KBUILD_BUILD_VERSION}"
-zipn=DragonHeart-"${CODENAME}"-"${VERSION}"
+zipn=DragonHeartRE-"${CODENAME}"-"${VERSION}"
 
 # A function to exit on SIGINT.
 exit_on_signal_SIGINT() {
@@ -356,6 +356,7 @@ _depmod() {
 		abort "Failed to download pre-defined modules.load for vendor_dlkm!"
 	curl -sL "https://github.com/yaap/device_motorola_cancunf/raw/${MOD_BRANCH}/modules/modules.load.vendor_boot" -o "${VNDR_MODULES_LOAD}" ||
 		abort "Failed to download pre-defined modules.load for vendor_ramdisk!"
+	sed -i -E '/(^|\/)(cfg80211|mac80211)\.ko$/d' "${DLKM_MODULES_LOAD}" "${VNDR_MODULES_LOAD}"
 	echo -e "\n\e[1;32m[✓] Set up modules.load! \e[0m"
 
 	echo -e "\n\e[1;93m[*] Copying modules to respective modules directories by following modules.load! \e[0m"
@@ -421,6 +422,7 @@ EOF
 		echo -e "\n\e[1;93m[*] Installing updated modules.load.recovery to ${AK3}! \e[0m"
 		curl -sL "https://github.com/yaap/device_motorola_cancunf/raw/${MOD_BRANCH}/modules/modules.load.recovery" -o "${AK3}"/config/modules.load.recovery ||
 			abort "Failed to install updated modules.load.recovery to ${AK3}!"
+		sed -i -E '/(^|\/)(cfg80211|mac80211)\.ko$/d' "${AK3}"/config/modules.load.recovery
 		echo -e "\n\e[1;32m[✓] Installed updated modules.load.recovery to ${AK3}! \e[0m"
 	fi
 }
