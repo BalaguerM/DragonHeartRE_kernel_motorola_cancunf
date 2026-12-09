@@ -55,69 +55,12 @@ else
 	export MOD_BRANCH="staging"
 fi
 
-# Telegram Information. Set 1 to enable. | Set 0 to disable.
-export TGI=0
-
-# A function to send message(s) via Telegram's BOT api.
-tg() {
-	local response
-	response=$(curl -sX POST https://api.telegram.org/bot"${TOKEN}"/sendMessage \
-		-d chat_id="${CHATID}" \
-		-d parse_mode=Markdown \
-		-d disable_web_page_preview=true \
-		-d text="$1")
-
-	if ! echo "$response" | grep -q '"ok":true'; then
-		local err
-		err=$(echo "$response" | sed -n 's/.*"description":"\([^"]*\)".*/\1/p')
-		echo -e "\n\e[1;31m[✗] tg(): Failed to send message: ${err:-Unknown error}\e[0m" >&2
-		exit 1
-	fi
-}
-
-# A function to send file(s) via Telegram's BOT api.
-tgs() {
-	local MD5 response
-	MD5=$(md5sum "$1" | cut -d' ' -f1)
-
-	response=$(curl -sX POST -F document=@"$1" https://api.telegram.org/bot"${TOKEN}"/sendDocument \
-		-F "chat_id=${CHATID}" \
-		-F "parse_mode=Markdown" \
-		-F "caption=$2 | *MD5*: \`$MD5\`")
-
-	if ! echo "$response" | grep -q '"ok":true'; then
-		local err
-		err=$(echo "$response" | sed -n 's/.*"description":"\([^"]*\)".*/\1/p')
-		echo -e "\n\e[1;31m[✗] tgs(): Failed to send file '$1': ${err:-Unknown error}\e[0m" >&2
-		exit 1
-	fi
-}
-
-# A function to handle notifying errors.
-abort() {
-
-	if [[ ${TGI} == "1" ]]; then
-		if [ -z "${2}" ]; then
-			tg "*${1}*"
-		else
-			tgs "${2}" "*${1}*"
-		fi
-	fi
-
-	echo -e "\n\e[1;31m[✗] ${1}\e[0m"
-	exit 1
-}
-
 # Number of jobs to run.
 PROCS=$(nproc --all)
 export PROCS
 
 # Compiler to use for builds.
 export COMPILER=clang
-
-# GitHub Token utilized with the gh binary to release kernel builds.
-GH_TOKEN="${PASSWORD}"
-export GH_TOKEN
 
 # Common directories setup.
 OUT_DIR="${KDIR}/out"
@@ -261,6 +204,7 @@ zipn=DragonHeartRE-"${CODENAME}"-"${VERSION}"
 exit_on_signal_SIGINT() {
 	abort "Operation cancelled by user!"
 }
+
 trap exit_on_signal_SIGINT SIGINT
 
 # A function to clean kernel source prior building.
@@ -352,10 +296,13 @@ _depmod() {
 
 	echo -e "\n\e[1;93m[*] Setting up modules.load! \e[0m"
 	mkdir -p "${DLKM_MODULES_DIR_FULL}" "${VNDR_MODULES_DIR_FULL}" || abort "Failed to create vendor_ramdisk and vendor_dlkm staging directories!"
+	
 	curl -sL "https://github.com/yaap/device_motorola_cancunf/raw/${MOD_BRANCH}/modules/modules.load.vendor_dlkm" -o "${DLKM_MODULES_LOAD}" ||
 		abort "Failed to download pre-defined modules.load for vendor_dlkm!"
+	
 	curl -sL "https://github.com/yaap/device_motorola_cancunf/raw/${MOD_BRANCH}/modules/modules.load.vendor_boot" -o "${VNDR_MODULES_LOAD}" ||
 		abort "Failed to download pre-defined modules.load for vendor_ramdisk!"
+	
 	sed -i -E '/(^|\/)(cfg80211|mac80211)\.ko$/d' "${DLKM_MODULES_LOAD}" "${VNDR_MODULES_LOAD}"
 	echo -e "\n\e[1;32m[✓] Set up modules.load! \e[0m"
 
@@ -422,6 +369,7 @@ EOF
 		echo -e "\n\e[1;93m[*] Installing updated modules.load.recovery to ${AK3}! \e[0m"
 		curl -sL "https://github.com/yaap/device_motorola_cancunf/raw/${MOD_BRANCH}/modules/modules.load.recovery" -o "${AK3}"/config/modules.load.recovery ||
 			abort "Failed to install updated modules.load.recovery to ${AK3}!"
+		
 		sed -i -E '/(^|\/)(cfg80211|mac80211)\.ko$/d' "${AK3}"/config/modules.load.recovery
 		echo -e "\n\e[1;32m[✓] Installed updated modules.load.recovery to ${AK3}! \e[0m"
 	fi
@@ -565,13 +513,13 @@ mkzip() {
     \"link\": \"https://t.me/knightschat\"
   }
 }
-" >"${ota}"/DragonHeart-r.json || abort "Failed to create JSON for OTA repository!"
-			git add "${ota}"/DragonHeart-r.json "${ota}"/changelog_r.md || abort "Failed to add file contents to git index for OTA repository!"
-			git commit -s -m "DragonHeart: Update ${CODENAME} to ${VERSION} release" -m "- This is a bleeding edge release." ||
+" >"${ota}"/DragonHeartRE-r.json || abort "Failed to create JSON for OTA repository!"
+			git add "${ota}"/DragonHeartRE-r.json "${ota}"/changelog_r.md || abort "Failed to add file contents to git index for OTA repository!"
+			git commit -s -m "DragonHeartRE: Update ${CODENAME} to ${VERSION} release" -m "- This is a bleeding edge release." ||
 				abort "Failed to record changes to OTA repository!"
 			git commit --amend --reset-author --no-edit || abort "Failed to reset authorship information to OTA repository!"
 			git push || abort "Failed to update remote refs to OTA repository!"
-			gh release create "${VERSION}" -t "DragonHeart for ${CODENAME} [BLEEDING EDGE] - ${VERSION}" ||
+			gh release create "${VERSION}" -t "DragonHeartRE for ${CODENAME} [BLEEDING EDGE] - ${VERSION}" ||
 				abort "Failed to create a GitHub release for OTA repository!"
 			gh release upload "${VERSION}" "${AK3}"/"${zipn}.zip" || abort "Failed to upload objects to Github release for OTA repository!"
 		else
@@ -591,13 +539,13 @@ mkzip() {
     \"link\": \"https://t.me/knightschat\"
   }
 }
-" >"${ota}"/DragonHeart-rc.json || abort "Failed to create JSON for OTA repository!"
-			git add "${ota}"/DragonHeart-rc.json "${ota}"/changelog.md || abort "Failed to add file contents to git index for OTA repository!"
-			git commit -s -m "DragonHeart: Update ${CODENAME} to ${VERSION} release" -m "- This is a stable release." ||
+" >"${ota}"/DragonHeartRE-rc.json || abort "Failed to create JSON for OTA repository!"
+			git add "${ota}"/DragonHeartRE-rc.json "${ota}"/changelog.md || abort "Failed to add file contents to git index for OTA repository!"
+			git commit -s -m "DragonHeartRE: Update ${CODENAME} to ${VERSION} release" -m "- This is a stable release." ||
 				abort "Failed to record changes to OTA repository!"
 			git commit --amend --reset-author --no-edit || abort "Failed to reset authorship information to OTA repository!"
 			git push || abort "Failed to update remote refs to OTA repository!"
-			gh release create "${VERSION}" -t "DragonHeart for ${CODENAME} [RELEASE] - ${VERSION}" ||
+			gh release create "${VERSION}" -t "DragonHeartRE for ${CODENAME} [RELEASE] - ${VERSION}" ||
 				abort "Failed to create a GitHub release for OTA repository!"
 			gh release upload "${VERSION}" "${AK3}"/"${zipn}.zip" || abort "Failed to upload objects to Github release for OTA repository!"
 		fi
@@ -633,10 +581,10 @@ extmod() {
 
 # A function to uprev localversion in defconfig.
 upr() {
-	echo -e "\n\e[1;93m[*] Bumping localversion to -DragonHeart-${1}! \e[0m"
-	"${KDIR}"/scripts/config --file "${KDIR}"/arch/arm64/configs/"${CONFIG}" --set-str CONFIG_LOCALVERSION "-DragonHeart-${1}" || abort "Failed to uprev localversion!"
+	echo -e "\n\e[1;93m[*] Bumping localversion to -DragonHeartRE-${1}! \e[0m"
+	"${KDIR}"/scripts/config --file "${KDIR}"/arch/arm64/configs/"${CONFIG}" --set-str CONFIG_LOCALVERSION "-DragonHeartRE-${1}" || abort "Failed to uprev localversion!"
 	rgn
-	echo -e "\n\e[1;32m[✓] Bumped localversion to -DragonHeart-${1}! \e[0m"
+	echo -e "\n\e[1;32m[✓] Bumped localversion to -DragonHeartRE-${1}! \e[0m"
 }
 
 # A function to showcase the options provided for args-based usage.
@@ -672,8 +620,8 @@ example: bash $0 --lto=thin
 # A function to setup menu-based usage.
 ndialog() {
 	HEIGHT=16
-	WIDTH=40
-	CHOICE_HEIGHT=30
+	WIDTH=30
+	CHOICE_HEIGHT=20
 	BACKTITLE="Yet Another Kernel Builder"
 	TITLE="YAKB v1.0"
 	MENU="Choose one of the following options: "
