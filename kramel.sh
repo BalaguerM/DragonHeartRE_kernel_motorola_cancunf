@@ -12,62 +12,18 @@
 
 # Some Placeholders: [!] [*] [✓] [✗]
 
-# Default defconfig to use for builds.
 export CONFIG=dragonheart_defconfig
-
-# Default directory where kernel is located in.
-KDIR=$(pwd)
-export KDIR
-
-# Device name.
-export DEVICE="Motorola moto g54 5G"
-
-# Date of build.
-DATE=$(date +"%Y-%m-%d")
-export DATE
-
-# Device codename.
+export KDIR=$(pwd)
+export DATE=$(date +"%Y-%m-%d")
 export CODENAME="cancunf"
+export re="rc"
 
-# Builder name.
-export BUILDER="Æsir"
+export PROCS=$(nproc --all)
 
-# Kernel repository URL.
-export REPO_URL="https://github.com/BalaguerM/DragonHeartRE_kernel_motorola_cancunf"
-
-# Commit hash of HEAD.
-COMMIT_HASH=$(git rev-parse --short HEAD)
-export COMMIT_HASH
-
-# Debug variable to exempt stripping debug symbols from modules.
-export DEBUG=0
-
-# Build status & branch name for modules.load files. Set 1 for release builds. | Set 0 for bleeding edge builds.
-if [ "${RELEASE}" == 1 ]; then
-	export STATUS="Release"
-	export CHATID=-1002403811064
-	export re="rc"
-	export MOD_BRANCH="sixteen"
-else
-	export STATUS="Bleeding-Edge"
-	export CHATID=-1002207791864
-	export re="r"
-	export MOD_BRANCH="staging"
-fi
-
-# Number of jobs to run.
-PROCS=$(nproc --all)
-export PROCS
-
-# Compiler to use for builds.
-export COMPILER=clang
-
-# Common directories setup.
 OUT_DIR="${KDIR}/out"
 DIST_DIR="${OUT_DIR}/dist"
 AK3="${KDIR}/anykernel3-dragonheart"
 
-# vendor_dlkm and vendor_ramdisk directories setup.
 DLKM_DIR="${OUT_DIR}/vendor_dlkm"
 VNDR_DIR="${OUT_DIR}/vendor_ramdisk"
 DEPMOD_DIR="lib/modules/0.0"
@@ -78,7 +34,9 @@ VNDR_MODULES_DIR_FULL="${VNDR_DIR}/${DEPMOD_DIR}/${VNDR_MODULES_DIR}"
 DLKM_MODULES_LOAD="${DLKM_MODULES_DIR_FULL}/modules.load"
 VNDR_MODULES_LOAD="${VNDR_MODULES_DIR_FULL}/modules.load"
 
-# vendor_dlkm and vendor_ramdisk extra modules setup.
+VERSION=$(grep ver= version | cut -d= -f2)
+zipn=DragonHeartRE-"${CODENAME}"-"${VERSION}"
+
 VENDOR_DLKM_EXTRA=(
 	bq25980_mmi.ko
 	bt_drv_connac1x.ko
@@ -132,73 +90,21 @@ VENDOR_RAMDISK_EXTRA=(
 	zsmalloc.ko
 )
 
-# Requirements
-if [ "${CI}" == 0 ]; then
-	if ! hash dialog make curl wget unzip find 2>/dev/null; then
-		abort "Failed to find dialog, make, curl, wget, unzip, and find!"
-	fi
-fi
-
-if [[ ${COMPILER} == gcc ]]; then
-	if [ ! -d "${KDIR}/${COMPILER}64" ]; then
-		git clone https://github.com/cyberknight777/gcc-arm64 --depth=1 ${COMPILER}64 ||
-			abort "Failed to download GCC64 toolchain!"
-	fi
-
-	if [ ! -d "${KDIR}/${COMPILER}32" ]; then
-		git clone https://github.com/cyberknight777/gcc-arm --depth=1 ${COMPILER}32 ||
-			abort "Failed to download GCC32 toolchain!"
-	fi
-
-	KBUILD_COMPILER_STRING=$("${KDIR}"/${COMPILER}64/bin/aarch64-elf-gcc --version | head -n 1)
-	export KBUILD_COMPILER_STRING
-	export PATH="${KDIR}"/"${COMPILER}"32/bin:"${KDIR}"/"${COMPILER}"64/bin:/usr/bin/:"${PATH}"
-	MAKE+=(
-		O="${OUT_DIR}"
-		CROSS_COMPILE=aarch64-elf-
-		CROSS_COMPILE_ARM32=arm-eabi-
-		LD="${KDIR}"/"${COMPILER}"64/bin/aarch64-elf-"${LINKER}"
-		AR=aarch64-elf-ar
-		AS=aarch64-elf-as
-		NM=aarch64-elf-nm
-		OBJDUMP=aarch64-elf-objdump
-		OBJCOPY=aarch64-elf-objcopy
-		CC=aarch64-elf-gcc
-	)
-	LINKER="${KDIR}/${COMPILER}64/bin/aarch64-elf-ld"
-
-elif [[ ${COMPILER} == clang ]]; then
-	if [ ! -f "${KDIR}/${COMPILER}/bin/${COMPILER}" ]; then
-		mkdir -p "${KDIR}"/"${COMPILER}" || abort "LLVM toolchain directory creation failed!"
+if [ ! -f "${KDIR}/clang/bin/clang" ]; then
+	mkdir -p "${KDIR}"/clang || abort "LLVM toolchain directory creation failed!"
 		curl -sL https://github.com/LineageOS/android_prebuilts_clang_kernel_linux-x86_clang-r416183b/archive/refs/heads/lineage-20.0.tar.gz |
-			tar -xzf - -C "${KDIR}"/"${COMPILER}" --strip-components=1 || abort "Failed to download LLVM toolchain!"
-	fi
-
-	KBUILD_COMPILER_STRING=$("${KDIR}"/"${COMPILER}"/bin/"${COMPILER}" -v 2>&1 | head -n 1 | sed 's/(https..*//' | sed 's/ version//')
-	export KBUILD_COMPILER_STRING
-	MAKE+=(
-		O="${OUT_DIR}"
-		LLVM="${KDIR}"/"${COMPILER}"/bin/
-	)
-	LINKER="${KDIR}/${COMPILER}/bin/ld.lld"
+		tar -xzf - -C "${KDIR}"/clang --strip-components=1 || abort "Failed to download LLVM toolchain!"
 fi
+
+MAKE+=(
+	O="${OUT_DIR}"
+	LLVM="${KDIR}"/clang/bin/
+)
+LINKER="${KDIR}/clang/bin/ld.lld"
 
 if [ ! -d "${AK3}" ]; then
-	git clone --depth=1 https://github.com/BalaguerM/AnyKernel3_cancunf -b "${CODENAME}" "${AK3}" ||
-		abort "Failed to download AnyKernel3!"
+	git clone --depth=1 https://github.com/BalaguerM/AnyKernel3_cancunf -b "${CODENAME}" "${AK3}" || abort "Failed to download AnyKernel3!"
 fi
-
-if [ ! -f "${KDIR}/version" ]; then
-	abort "Missing 'version' file in ${KDIR}! See: https://github.com/cyberknight777/YAKB#version-file for details"
-fi
-
-KBUILD_BUILD_VERSION=$(grep num= version | cut -d= -f2)
-export KBUILD_BUILD_VERSION
-export KBUILD_BUILD_USER="Æsir"
-export KBUILD_BUILD_HOST="builder"
-VERSION=$(grep ver= version | cut -d= -f2)
-kver="${KBUILD_BUILD_VERSION}"
-zipn=DragonHeartRE-"${CODENAME}"-"${VERSION}"
 
 # A function to exit on SIGINT.
 exit_on_signal_SIGINT() {
@@ -222,8 +128,7 @@ rgn() {
 	fi
 	echo -e "\n\e[1;93m[*] Regenerating defconfig! \e[0m"
 	make "${MAKE[@]}" "${CONFIG}" || abort "Failed to regenerate defconfig!"
-	cp "${OUT_DIR}"/.config "${KDIR}"/arch/arm64/configs/"${CONFIG}" ||
-		abort "Failed to copy defconfig file!"
+	cp "${OUT_DIR}"/.config "${KDIR}"/arch/arm64/configs/"${CONFIG}" || abort "Failed to copy defconfig file!"
 	echo -e "\n\e[1;32m[✓] Defconfig regenerated! \e[0m"
 }
 
@@ -232,29 +137,12 @@ mcfg() {
 	rgn
 	echo -e "\n\e[1;93m[*] Making menuconfig! \e[0m"
 	make "${MAKE[@]}" menuconfig || abort "Failed to run 'make menuconfig'!"
-	cp "${OUT_DIR}"/.config "${KDIR}"/arch/arm64/configs/"${CONFIG}" ||
-		abort "Failed to copy defconfig file!"
+	cp "${OUT_DIR}"/.config "${KDIR}"/arch/arm64/configs/"${CONFIG}" || abort "Failed to copy defconfig file!"
 	echo -e "\n\e[1;32m[✓] Saved modifications! \e[0m"
 }
 
 # A function to build the kernel.
 img() {
-	if [[ ${TGI} == "1" ]]; then
-		tg "
-*Build Number*: \`${kver}\`
-*Status*: \`${STATUS}\`
-*Builder*: \`${BUILDER}\`
-*Core count*: \`$(nproc --all)\`
-*Device*: \`${DEVICE} [${CODENAME}]\`
-*Kernel Version*: \`$(make kernelversion 2>/dev/null)\`
-*Date*: \`$(date)\`
-*Zip Name*: \`${zipn}\`
-*Compiler*: \`${KBUILD_COMPILER_STRING}\`
-*Linker*: \`$("${LINKER}" -v | sed 's/([^)]*)//g' | sed -e 's/  */ /g' -e 's/[[:space:]]*$//')\`
-*Branch*: \`$(git rev-parse --abbrev-ref HEAD)\`
-*Last Commit*: [${COMMIT_HASH}](${REPO_URL}/commit/${COMMIT_HASH})
-"
-	fi
 	rgn
 	echo -e "\n\e[1;93m[*] Building kernel! \e[0m"
 	BUILD_START=$(date +"%s")
@@ -262,13 +150,9 @@ img() {
 	BUILD_END=$(date +"%s")
 	DIFF=$((BUILD_END - BUILD_START))
 	if [ -f "${OUT_DIR}/arch/arm64/boot/Image.gz" ]; then
-		if [[ ${TGI} == "1" ]]; then
-			tg "*Kernel built after $((DIFF / 60)) minute(s) and $((DIFF % 60)) second(s)*!"
-		fi
 		echo -e "\n\e[1;32m[✓] Kernel built after $((DIFF / 60)) minute(s) and $((DIFF % 60)) second(s)! \e[0m"
 		echo -e "\n\e[1;93m[*] Copying built files! \e[0m"
-		cp -p "${OUT_DIR}"/arch/arm64/boot/{Image.gz,dtbo.img,dts/mediatek/mt6855.dtb} "${DIST_DIR}"/ ||
-			abort "Failed to copy built files!"
+		cp -p "${OUT_DIR}"/arch/arm64/boot/{Image.gz,dtbo.img,dts/mediatek/mt6855.dtb} "${DIST_DIR}"/ || abort "Failed to copy built files!"
 		echo -e "\n\e[1;32m[✓] Copied built files! \e[0m"
 	else
 		abort "Failed to build kernel!" "${KDIR}/log.txt"
@@ -282,28 +166,20 @@ dtb() {
 	make -j"$PROCS" "${MAKE[@]}" mediatek/mt6855.dtb dtbo.img || abort "Failed to build dtb and dtbo!"
 	echo -e "\n\e[1;32m[✓] Built DTBS and DTBO! \e[0m"
 	echo -e "\n\e[1;93m[*] Copying DTBS and DTBO images! \e[0m"
-	cp -p "${OUT_DIR}"/arch/arm64/boot/dts/mediatek/mt6855.dtb "${OUT_DIR}"/arch/arm64/boot/dtbo.img "${DIST_DIR}"/ ||
-		abort "Failed to copy DTBS and DTBO images!"
+	cp -p "${OUT_DIR}"/arch/arm64/boot/dts/mediatek/mt6855.dtb "${OUT_DIR}"/arch/arm64/boot/dtbo.img "${DIST_DIR}"/ || abort "Failed to copy DTBS and DTBO images!"
 	echo -e "\n\e[1;32m[✓] Copied DTBS and DTBO images! \e[0m"
 }
 
 # A sub-function to generate AOSP-compatible vendor_ramdisk fragment and vendor_dlkm modules.
 _depmod() {
-	if [[ ${TGI} == "1" ]]; then
-		tg "*Generating AOSP-compatible archives for modules!*"
-	fi
 	rgn
 
 	echo -e "\n\e[1;93m[*] Setting up modules.load! \e[0m"
 	mkdir -p "${DLKM_MODULES_DIR_FULL}" "${VNDR_MODULES_DIR_FULL}" || abort "Failed to create vendor_ramdisk and vendor_dlkm staging directories!"
 	
-	curl -sL "https://github.com/yaap/device_motorola_cancunf/raw/${MOD_BRANCH}/modules/modules.load.vendor_dlkm" -o "${DLKM_MODULES_LOAD}" ||
-		abort "Failed to download pre-defined modules.load for vendor_dlkm!"
+	cat "${KDIR}"/modules.load.vendor_dlkm > "${DLKM_MODULES_LOAD}"
+	cat "${KDIR}"/modules.load.vendor_boot > "${VNDR_MODULES_LOAD}"
 	
-	curl -sL "https://github.com/yaap/device_motorola_cancunf/raw/${MOD_BRANCH}/modules/modules.load.vendor_boot" -o "${VNDR_MODULES_LOAD}" ||
-		abort "Failed to download pre-defined modules.load for vendor_ramdisk!"
-	
-	sed -i -E '/(^|\/)(cfg80211|mac80211)\.ko$/d' "${DLKM_MODULES_LOAD}" "${VNDR_MODULES_LOAD}"
 	echo -e "\n\e[1;32m[✓] Set up modules.load! \e[0m"
 
 	echo -e "\n\e[1;93m[*] Copying modules to respective modules directories by following modules.load! \e[0m"
@@ -361,25 +237,17 @@ EOF
 	cp -p "${VNDR_DIR}"/"${DEPMOD_DIR}"/modules.{alias,dep,softdep} "${VNDR_MODULES_DIR_FULL}"/ || abort "Failed to copy modules.* configurations for vendor_ramdisk modules!"
 	sed -i -e 's|\([^: ]*lib/modules/[^: ]*\)|/\1|g' "${VNDR_MODULES_DIR_FULL}"/modules.dep || abort "Failed to fix module paths in modules.dep for vendor_ramdisk modules!"
 	find "${VNDR_DIR}"/"${DEPMOD_DIR}"/lib | sort | sed "s|^${VNDR_DIR}/${DEPMOD_DIR}/||" |
-		(cd "${VNDR_DIR}"/"${DEPMOD_DIR}" && cpio -o -H newc) | lz4 -l -12 --favor-decSpeed >"${DIST_DIR}/dlkm.cpio.lz4" ||
-		abort "Failed to create a LZ4-compressed CPIO archive for vendor_ramdisk modules!"
+		(cd "${VNDR_DIR}"/"${DEPMOD_DIR}" && cpio -o -H newc) | lz4 -l -12 --favor-decSpeed >"${DIST_DIR}/dlkm.cpio.lz4" || abort "Failed to create a LZ4-compressed CPIO archive for vendor_ramdisk modules!"
 	echo -e "\n\e[1;32m[✓] Performed depmod and created a LZ4-compressed CPIO archive for vendor_ramdisk modules! \e[0m"
 
-	if [[ ${PF_RD} == "1" ]]; then
-		echo -e "\n\e[1;93m[*] Installing updated modules.load.recovery to ${AK3}! \e[0m"
-		curl -sL "https://github.com/yaap/device_motorola_cancunf/raw/${MOD_BRANCH}/modules/modules.load.recovery" -o "${AK3}"/config/modules.load.recovery ||
-			abort "Failed to install updated modules.load.recovery to ${AK3}!"
-		
-		sed -i -E '/(^|\/)(cfg80211|mac80211)\.ko$/d' "${AK3}"/config/modules.load.recovery
-		echo -e "\n\e[1;32m[✓] Installed updated modules.load.recovery to ${AK3}! \e[0m"
-	fi
+	echo -e "\n\e[1;93m[*] Installing updated modules.load.recovery to ${AK3}! \e[0m"
+	cat "${KDIR}"/modules.load.recovery > "${AK3}"/config/modules.load.recovery || abort "Failed to install updated modules.load.recovery to ${AK3}!"
+	echo -e "\n\e[1;32m[✓] Installed updated modules.load.recovery to ${AK3}! \e[0m"
+
 }
 
 # A function to build out-of-tree modules.
 mod() {
-	if [[ ${TGI} == "1" ]]; then
-		tg "*Building modules!*"
-	fi
 	rgn
 	echo -e "\n\e[1;93m[*] Building modules! \e[0m"
 	make -j"$PROCS" "${MAKE[@]}" modules || abort "Failed to build modules!"
@@ -389,15 +257,9 @@ mod() {
 	MOD=$(find "${OUT_DIR}"/modules -type f -name "*.ko")
 	for FILE in ${MOD}; do
 		cp -p "${FILE}" "${DIST_DIR}"/ || abort "Failed to copy built modules!"
-		if [[ ${DEBUG} == '0' ]]; then
-			FILENAME=$(basename "${FILE}")
-			if [[ ${COMPILER} == clang ]]; then
-				OBJCOPY="${KDIR}"/"${COMPILER}"/bin/llvm-objcopy
-			elif [[ ${COMPILER} == gcc ]]; then
-				OBJCOPY="${KDIR}"/"${COMPILER}"/bin/aarch64-elf-objcopy
-			fi
-			"${OBJCOPY}" --strip-debug "${DIST_DIR}"/"${FILENAME}" || abort "Failed to strip debug symbols from modules!"
-		fi
+		FILENAME=$(basename "${FILE}")
+		OBJCOPY="${KDIR}"/clang/bin/llvm-objcopy
+		"${OBJCOPY}" --strip-debug "${DIST_DIR}"/"${FILENAME}" || abort "Failed to strip debug symbols from modules!"
 	done
 	echo -e "\n\e[1;32m[✓] Copied modules files! \e[0m"
 	_depmod
@@ -405,54 +267,15 @@ mod() {
 
 # A function to build kernel UAPI kernel headers.
 hdr() {
-	if [[ ${TGI} == "1" ]]; then
-		tg "*Building UAPI kernel headers!*"
-	fi
 	rgn
 	echo -e "\n\e[1;93m[*] Building UAPI kernel headers! \e[0m"
-	make -j"$PROCS" "${MAKE[@]}" INSTALL_HDR_PATH="${OUT_DIR}"/kernel_uapi_headers/usr headers_install ||
-		abort "Failed to build UAPI kernel headers!"
+	make -j"$PROCS" "${MAKE[@]}" INSTALL_HDR_PATH="${OUT_DIR}"/kernel_uapi_headers/usr headers_install || abort "Failed to build UAPI kernel headers!"
 	find "${OUT_DIR}"/kernel_uapi_headers '(' -name ..install.cmd -o -name .install ')' -exec rm '{}' +
-	tar -czf "${OUT_DIR}"/kernel-uapi-headers.tar.gz --directory="${OUT_DIR}"/kernel_uapi_headers usr/ ||
-		abort "Failed to create a GZ-compressed tarball for UAPI kernel headers!"
+	tar -czf "${OUT_DIR}"/kernel-uapi-headers.tar.gz --directory="${OUT_DIR}"/kernel_uapi_headers usr/ || abort "Failed to create a GZ-compressed tarball for UAPI kernel headers!"
 	echo -e "\n\e[1;32m[✓] Built UAPI kernel headers! \e[0m"
 	echo -e "\n\e[1;93m[*] Copying UAPI kernel headers! \e[0m"
 	cp -p "${OUT_DIR}"/kernel-uapi-headers.tar.gz "${DIST_DIR}"/ || abort "Failed to copy GZ-compressed tarball for UAPI kernel headers!"
 	echo -e "\n\e[1;32m[✓] Copied UAPI kernel headers! \e[0m"
-}
-
-# A function to copy built objects to prebuilt kernel tree.
-pre() {
-	local preb="${KDIR}/prebuilt"
-	if [[ ${TGI} == "1" ]]; then
-		tg "*Copying built objects to prebuilt kernel tree!*"
-	fi
-	echo -e "\n\e[1;93m[*] Copying built objects to prebuilt kernel tree! \e[0m"
-	git clone https://github.com/"${1}".git "${preb}" || abort "Failed to download prebuilt kernel tree!"
-	cd "${preb}" || abort "Failed to cd into prebuilt kernel tree!"
-	echo "https://cyberknight777:$PASSWORD@github.com" >"${preb}"/.pwd || abort "Failed to create password file for prebuilt kernel tree!"
-	git config credential.helper "store --file ${preb}/.pwd" || abort "Failed to configure git credential.helper for prebuilt kernel tree!"
-	cp -p "${DIST_DIR}"/Image.gz "${preb}"/ || abort "Failed to copy Image.gz to prebuilt kernel tree!"
-	cp -p "${DIST_DIR}"/mt6855.dtb "${preb}"/dtb/ || abort "Failed to copy mt6855.dtb to prebuilt kernel tree!"
-	cp -p "${DIST_DIR}"/dtbo.img "${preb}"/ || abort "Failed to copy dtbo.img to prebuilt kernel tree!"
-	tar -xvf "${DIST_DIR}"/kernel-uapi-headers.tar.gz -C "${preb}"/kernel-headers/ ||
-		abort "Failed to extract GZ-compressed tarball for UAPI kernel headers into prebuilt kernel tree"
-	cp -p "${DIST_DIR}"/dlkm.cpio.lz4 "${preb}"/modules/vendor_boot/dlkm.cpio || abort "Failed to copy prebuilt vendor_ramdisk fragment into prebuilt kernel tree!"
-	for file in "${preb}"/modules/vendor_dlkm/*.ko; do
-		filename=$(basename "${file}")
-
-		if [ -e "${DIST_DIR}/${filename}" ]; then
-			cp -p "${DIST_DIR}/${filename}" "${preb}/modules/vendor_dlkm/" || abort "Failed to copy vendor_dlkm modules into prebuilt kernel tree!"
-		fi
-
-	done
-	git add "${preb}"/{Image.gz,dtb,dtbo.img,kernel-headers,modules} || abort "Failed to add file contents to git index for prebuilt kernel tree!"
-	git commit -s -m "cancunf-kernel: Update prebuilts $(date -u '+%d%m%Y%I%M')" -m "- This is an auto-generated commit." || abort "Failed to record changes to prebuilt kernel tree!"
-	git commit --amend --reset-author --no-edit || abort "Failed to reset authorship information to prebuilt kernel tree!"
-	git push || abort "Failed to update remote refs to prebuilt kernel tree!"
-	cd "${KDIR}" || abort "Failed to cd into root kernel directory!"
-	rm -rf "${preb}" || abort "Failed to clean up prebuilt kernel tree!"
-	echo -e "\n\e[1;32m[✓] Copied built objects to prebuilt kernel tree! \e[0m"
 }
 
 # A function to modify LTO mode for builds. [thin|full] ThinLTO, FullLTO.
@@ -461,13 +284,9 @@ lto() {
 	echo -e "\n\e[1;93m[*] Modifying LTO mode to ${1}! \e[0m"
 
 	if [[ ${1} == "full" ]]; then
-		"${KDIR}"/scripts/config --file "${KDIR}"/arch/arm64/configs/"${CONFIG}" \
-			-e LTO_CLANG_FULL \
-			-d LTO_CLANG_THIN || abort "Failed to modify LTO mode to ${1}"
+		"${KDIR}"/scripts/config --file "${KDIR}"/arch/arm64/configs/"${CONFIG}" -e LTO_CLANG_FULL -d LTO_CLANG_THIN || abort "Failed to modify LTO mode to ${1}"
 	elif [[ ${1} == "thin" ]]; then
-		"${KDIR}"/scripts/config --file "${KDIR}"/arch/arm64/configs/"${CONFIG}" \
-			-d LTO_CLANG_FULL \
-			-e LTO_CLANG_THIN || abort "Failed to modify LTO mode to ${1}"
+		"${KDIR}"/scripts/config --file "${KDIR}"/arch/arm64/configs/"${CONFIG}" -d LTO_CLANG_FULL -e LTO_CLANG_THIN || abort "Failed to modify LTO mode to ${1}"
 	else
 		abort "Failed to set LTO mode! Expected: 'full' or 'thin'"
 	fi
@@ -477,9 +296,6 @@ lto() {
 
 # A function to build an AnyKernel3 zip.
 mkzip() {
-	if [[ ${TGI} == "1" ]]; then
-		tg "*Building zip!*"
-	fi
 	echo -e "\n\e[1;93m[*] Building zip! \e[0m"
 	cat "${DIST_DIR}"/mt6855.dtb >"${AK3}"/dtb || abort "Failed to concatenate mt6855.dtb to AnyKernel3 directory!"
 	cp "${DIST_DIR}"/dtbo.img "${AK3}"/dtbo.img || abort "Failed to copy dtbo.img to AnyKernel3 directory!"
@@ -489,77 +305,6 @@ mkzip() {
 	cd "${AK3}" || abort "Failed to cd into AnyKernel3 directory!"
 	zip -r9 "$zipn".zip . -x ".git*" -x "*.zip" || abort "Failed to package and compress AnyKernel3 directory!"
 	echo -e "\n\e[1;32m[✓] Built zip! \e[0m"
-	if [[ ${OTA} == "1" ]]; then
-		local ota="${AK3}/ota"
-		git clone https://github.com/cyberknight777/cancunf_releases.git "${ota}" || abort "Failed to download OTA repository!"
-		cd "${ota}" || abort "Failed to cd into OTA repository!"
-		echo "https://cyberknight777:$PASSWORD@github.com" >"${ota}"/.pwd || abort "Failed to create password file for OTA repository!"
-		git config credential.helper "store --file ${ota}/.pwd" || abort "Failed to configure git credential.helper for OTA repository!"
-		sha1=$(sha1sum "${AK3}"/"${zipn}".zip | cut -d ' ' -f1)
-		if [[ ${RELEASE} != "1" ]]; then
-			rm "${ota}"/changelog_r.md || abort "Failed to remove changelog file for OTA repository!"
-			wget "${CL_LINK}/raw" -O "${ota}"/changelog_r.md || abort "Failed to download changelog file for OTA repository!"
-			echo "
-{
-  \"kernel\": {
-  \"name\": \"DragonHeartRE\",
-  \"version\": \"${VERSION}\",
-  \"link\": \"https://github.com/BalaguerM/DragonHeartRE_kernel_motorola_cancunf/releases/download/${VERSION}/${zipn}.zip\",
-  \"changelog_url\": \"https://raw.githubusercontent.com/BalaguerM/DragonHeartRE_kernel_motorola_cancunf/master/changelog_r.md\",
-  \"date\": \"${DATE}\",
-  \"sha1\": \"${sha1}\"
-  },
-  \"support\": {
-    \"link\": \"https://t.me/knightschat\"
-  }
-}
-" >"${ota}"/DragonHeartRE-r.json || abort "Failed to create JSON for OTA repository!"
-			git add "${ota}"/DragonHeartRE-r.json "${ota}"/changelog_r.md || abort "Failed to add file contents to git index for OTA repository!"
-			git commit -s -m "DragonHeartRE: Update ${CODENAME} to ${VERSION} release" -m "- This is a bleeding edge release." ||
-				abort "Failed to record changes to OTA repository!"
-			git commit --amend --reset-author --no-edit || abort "Failed to reset authorship information to OTA repository!"
-			git push || abort "Failed to update remote refs to OTA repository!"
-			gh release create "${VERSION}" -t "DragonHeartRE for ${CODENAME} [BLEEDING EDGE] - ${VERSION}" ||
-				abort "Failed to create a GitHub release for OTA repository!"
-			gh release upload "${VERSION}" "${AK3}"/"${zipn}.zip" || abort "Failed to upload objects to Github release for OTA repository!"
-		else
-			rm "${ota}"/changelog.md || abort "Failed to remove changelog file for OTA repository!"
-			wget "${CL_LINK}"/raw -O "${ota}"/changelog.md || abort "Failed to download changelog file for OTA repository!"
-			echo "
-{
-  \"kernel\": {
-  \"name\": \"DragonHeartRE\",
-  \"version\": \"${VERSION}\",
-  \"link\": \"https://github.com/BalaguerM/DragonHeartRE_kernel_motorola_cancunf/releases/download/${VERSION}/${zipn}.zip\",
-  \"changelog_url\": \"https://raw.githubusercontent.com/BalaguerM/DragonHeartRE_kernel_motorola_cancunf/master/changelog.md\",
-  \"date\": \"${DATE}\",
-  \"sha1\": \"${sha1}\"
-  },
-  \"support\": {
-    \"link\": \"https://t.me/knightschat\"
-  }
-}
-" >"${ota}"/DragonHeartRE-rc.json || abort "Failed to create JSON for OTA repository!"
-			git add "${ota}"/DragonHeartRE-rc.json "${ota}"/changelog.md || abort "Failed to add file contents to git index for OTA repository!"
-			git commit -s -m "DragonHeartRE: Update ${CODENAME} to ${VERSION} release" -m "- This is a stable release." ||
-				abort "Failed to record changes to OTA repository!"
-			git commit --amend --reset-author --no-edit || abort "Failed to reset authorship information to OTA repository!"
-			git push || abort "Failed to update remote refs to OTA repository!"
-			gh release create "${VERSION}" -t "DragonHeartRE for ${CODENAME} [RELEASE] - ${VERSION}" ||
-				abort "Failed to create a GitHub release for OTA repository!"
-			gh release upload "${VERSION}" "${AK3}"/"${zipn}.zip" || abort "Failed to upload objects to Github release for OTA repository!"
-		fi
-		cd "${KDIR}" || abort "Failed to cd into root kernel directory!"
-		rm -rf "${ota}" || abort "Failed to clean up OTA repository!"
-	fi
-	if [[ ${TGI} == "1" ]]; then
-		tgs "${AK3}/${zipn}.zip" "*#${kver} ${KBUILD_COMPILER_STRING}*"
-		tg "
-*Build*: https://github.com/BalaguerM/DragonHeartRE_kernel_motorola_cancunf/releases/download/${VERSION}/${zipn}.zip
-*Changelog*: https://github.com/BalaguerM/DragonHeartRE_kernel_motorola_cancunf/blob/master/changelog\_${re}.md
-*OTA*: https://raw.githubusercontent.com/BalaguerM/DragonHeartRE_kernel_motorola_cancunf/master/DragonHeart-${re}.json
-"
-	fi
 }
 
 # A function to build specific objects.
@@ -607,7 +352,6 @@ example: bash $0 --lto=thin
 	 dtb    Builds dtb(o).img
 	 mod    Builds out-of-tree modules
 	 hdr    Builds kernel UAPI headers
-	 --pre  Copies built objects to prebuilt kernel tree
 	 --lto  Modify LTO mode
 	 mkzip  Builds anykernel3 zip
 	 --obj  Builds specific driver/subsystem
@@ -623,13 +367,12 @@ ndialog() {
 	WIDTH=30
 	CHOICE_HEIGHT=20
 	BACKTITLE="Yet Another Kernel Builder"
-	TITLE="YAKB v1.0"
+	TITLE="YAKB v2.0"
 	MENU="Choose one of the following options: "
 	OPTIONS=(1 "Build kernel"
 		2 "Build DTBs"
 		3 "Build modules"
 		4 "Build UAPI kernel headers"
-		5 "Copy built objects to prebuilt kernel tree"
 		6 "Modify LTO mode"
 		7 "Open menuconfig"
 		8 "Regenerate defconfig"
@@ -650,64 +393,37 @@ ndialog() {
 	clear
 	case "${CHOICE}" in
 	1)
-		clear
 		img
 		echo -ne "\e[1mPress enter to continue or 0 to exit! \e[0m"
 		read -r a1
 		if [ "${a1}" == "0" ]; then
 			exit 0
 		else
-			clear
 			ndialog
 		fi
 		;;
 	2)
-		clear
 		dtb
 		echo -ne "\e[1mPress enter to continue or 0 to exit! \e[0m"
 		read -r a1
 		if [ "${a1}" == "0" ]; then
 			exit 0
 		else
-			clear
 			ndialog
 		fi
 		;;
 	3)
-		clear
 		mod
 		echo -ne "\e[1mPress enter to continue or 0 to exit! \e[0m"
 		read -r a1
 		if [ "${a1}" == "0" ]; then
 			exit 0
 		else
-			clear
 			ndialog
 		fi
 		;;
 	4)
-		clear
 		hdr
-		echo -ne "\e[1mPress enter to continue or 0 to exit! \e[0m"
-		read -r a1
-		if [ "${a1}" == "0" ]; then
-			exit 0
-		else
-			clear
-			ndialog
-		fi
-		;;
-	5)
-		dialog --inputbox --stdout "Enter prebuilt kernel repo: " 15 50 | tee .p
-		pr=$(cat .p)
-		if [ -z "${pr}" ]; then
-			clear
-			rm .p
-			abort "No input detected!"
-		fi
-		clear
-		pre "${pr}"
-		rm .p
 		echo -ne "\e[1mPress enter to continue or 0 to exit! \e[0m"
 		read -r a1
 		if [ "${a1}" == "0" ]; then
@@ -721,11 +437,9 @@ ndialog() {
 		dialog --inputbox --stdout "Enter LTO mode (thin|full): " 15 50 | tee .l
 		lt=$(cat .l)
 		if [ -z "${lt}" ]; then
-			clear
 			rm .l
 			abort "No input detected!"
 		fi
-		clear
 		lto "${lt}"
 		rm .l
 		echo -ne "\e[1mPress enter to continue or 0 to exit! \e[0m"
@@ -733,31 +447,26 @@ ndialog() {
 		if [ "${a1}" == "0" ]; then
 			exit 0
 		else
-			clear
 			ndialog
 		fi
 		;;
 	7)
-		clear
 		mcfg
 		echo -ne "\e[1mPress enter to continue or 0 to exit! \e[0m"
 		read -r a1
 		if [ "${a1}" == "0" ]; then
 			exit 0
 		else
-			clear
 			ndialog
 		fi
 		;;
 	8)
-		clear
 		rgn
 		echo -ne "\e[1mPress enter to continue or 0 to exit! \e[0m"
 		read -r a1
 		if [ "${a1}" == "0" ]; then
 			exit 0
 		else
-			clear
 			ndialog
 		fi
 		;;
@@ -765,11 +474,9 @@ ndialog() {
 		dialog --inputbox --stdout "Enter version number: " 15 50 | tee .t
 		ver=$(cat .t)
 		if [ -z "${ver}" ]; then
-			clear
 			rm .t
 			abort "No input detected!"
 		fi
-		clear
 		upr "${ver}"
 		rm .t
 		echo -ne "\e[1mPress enter to continue or 0 to exit! \e[0m"
@@ -777,7 +484,6 @@ ndialog() {
 		if [ "${a1}" == "0" ]; then
 			exit 0
 		else
-			clear
 			ndialog
 		fi
 		;;
@@ -788,7 +494,6 @@ ndialog() {
 		if [ "${a1}" == "0" ]; then
 			exit 0
 		else
-			clear
 			ndialog
 		fi
 		;;
@@ -796,11 +501,9 @@ ndialog() {
 		dialog --inputbox --stdout "Enter object path: " 15 50 | tee .f
 		ob=$(cat .f)
 		if [ -z "${ob}" ]; then
-			clear
 			rm .f
 			abort "No input detected!"
 		fi
-		clear
 		obj "${ob}"
 		rm .f
 		echo -ne "\e[1mPress enter to continue or 0 to exit! \e[0m"
@@ -808,7 +511,6 @@ ndialog() {
 		if [ "${a1}" == "0" ]; then
 			exit 0
 		else
-			clear
 			ndialog
 		fi
 		;;
@@ -816,11 +518,9 @@ ndialog() {
 		dialog --inputbox --stdout "Enter object path: " 15 50 | tee .e
 		ex=$(cat .e)
 		if [ -z "${ex}" ]; then
-			clear
 			rm .e
 			abort "No input detected!"
 		fi
-		clear
 		extmod "${ex}"
 		rm .e
 		echo -ne "\e[1mPress enter to continue or 0 to exit! \e[0m"
@@ -828,12 +528,10 @@ ndialog() {
 		if [ "${a1}" == "0" ]; then
 			exit 0
 		else
-			clear
 			ndialog
 		fi
 		;;
 	13)
-		clear
 		clean
 		img
 		echo -ne "\e[1mPress enter to continue or 0 to exit! \e[0m"
@@ -877,15 +575,6 @@ for arg in "$@"; do
 		;;
 	"hdr")
 		hdr
-		;;
-	"--pre="*)
-		preb="${arg#*=}"
-		if [[ -z ${preb} ]]; then
-			echo "Use --pre=YAAP/device_xiaomi_sunny-kernel"
-			exit 1
-		else
-			pre "${preb}"
-		fi
 		;;
 	"--lto="*)
 		ltom="${arg#*=}"
