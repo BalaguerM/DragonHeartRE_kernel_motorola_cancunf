@@ -157,9 +157,5 @@ x509.genkey
 # Documentation toolchain
 sphinx_*/
 
-# AK3 & toolchain
-clang*/
-gcc*/
-
 # Log files
 log.txt

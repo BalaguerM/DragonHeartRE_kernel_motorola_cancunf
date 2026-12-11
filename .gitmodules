@@ -10,3 +10,6 @@
 [submodule "drivers/net/can/usb-can-2-module"]
 	path = drivers/net/can/usb-can-2-module
 	url = https://github.com/BalaguerM/usb-can-2-module-fix
+[submodule "clang"]
+	path = clang
+	url = https://github.com/LineageOS/android_prebuilts_clang_kernel_linux-x86_clang-r416183b
