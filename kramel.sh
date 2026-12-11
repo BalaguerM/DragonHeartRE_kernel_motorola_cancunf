@@ -96,80 +96,48 @@ MAKE+=(
 )
 LINKER="${KDIR}/clang/bin/ld.lld"
 
-if [ ! -d "${AK3}" ]; then
-	git clone --depth=1 https://github.com/BalaguerM/AnyKernel3_cancunf -b "${CODENAME}" "${AK3}"
-fi
-
-# A function to clean kernel source prior building.
 clean() {
-	echo -e "\n\e[1;93m[*] Removing ${OUT_DIR} directory and cleaning up ${AK3} directory! \e[0m"
-	rm -rf "${OUT_DIR}" || abort "Failed to remove output directory!"
+	rm -rf "${OUT_DIR}"
 	rm -rf "${AK3}"/{*.zip,*.gz,config/vendor_dlkm*,dtb,dtbo.img,modules/dlkm.*}
-	echo -e "\n\e[1;32m[✓] Removed ${OUT_DIR} and cleaned up ${AK3} directory! \e[0m"
 }
 
-# A function to regenerate defconfig.
 rgn() {
 	if [ ! -d "${DIST_DIR}" ]; then
 		mkdir -p "${DIST_DIR}"
 	fi
-	echo -e "\n\e[1;93m[*] Regenerating defconfig! \e[0m"
 	make "${MAKE[@]}" "${CONFIG}"
 	cp "${OUT_DIR}"/.config "${KDIR}"/arch/arm64/configs/"${CONFIG}"
-	echo -e "\n\e[1;32m[✓] Defconfig regenerated! \e[0m"
 }
 
-# A function to open a menu based program to update current config.
 mcfg() {
 	rgn
-	echo -e "\n\e[1;93m[*] Making menuconfig! \e[0m"
 	make "${MAKE[@]}" menuconfig
 	cp "${OUT_DIR}"/.config "${KDIR}"/arch/arm64/configs/"${CONFIG}"
-	echo -e "\n\e[1;32m[✓] Saved modifications! \e[0m"
 }
 
-# A function to build the kernel.
 img() {
 	rgn
-	echo -e "\n\e[1;93m[*] Building kernel! \e[0m"
 	BUILD_START=$(date +"%s")
-	time make -j"$PROCS" "${MAKE[@]}" 2>&1 | tee log.txt
-	BUILD_END=$(date +"%s")
-	DIFF=$((BUILD_END - BUILD_START))
+	make -j"$PROCS" "${MAKE[@]}"
 	if [ -f "${OUT_DIR}/arch/arm64/boot/Image.gz" ]; then
-		echo -e "\n\e[1;32m[✓] Kernel built after $((DIFF / 60)) minute(s) and $((DIFF % 60)) second(s)! \e[0m"
-		echo -e "\n\e[1;93m[*] Copying built files! \e[0m"
 		cp -p "${OUT_DIR}"/arch/arm64/boot/{Image.gz,dtbo.img,dts/mediatek/mt6855.dtb} "${DIST_DIR}"/
-		echo -e "\n\e[1;32m[✓] Copied built files! \e[0m"
-	else
-		abort "Failed to build kernel!" "${KDIR}/log.txt"
 	fi
 }
 
-# A function to build DTBs.
 dtb() {
 	rgn
-	echo -e "\n\e[1;93m[*] Building DTBS and DTBO! \e[0m"
 	make -j"$PROCS" "${MAKE[@]}" mediatek/mt6855.dtb dtbo.img
-	echo -e "\n\e[1;32m[✓] Built DTBS and DTBO! \e[0m"
-	echo -e "\n\e[1;93m[*] Copying DTBS and DTBO images! \e[0m"
 	cp -p "${OUT_DIR}"/arch/arm64/boot/dts/mediatek/mt6855.dtb "${OUT_DIR}"/arch/arm64/boot/dtbo.img "${DIST_DIR}"/
-	echo -e "\n\e[1;32m[✓] Copied DTBS and DTBO images! \e[0m"
 }
 
-# A sub-function to generate AOSP-compatible vendor_ramdisk fragment and vendor_dlkm modules.
 _depmod() {
 	rgn
 
-	echo -e "\n\e[1;93m[*] Setting up modules.load! \e[0m"
 	mkdir -p "${DLKM_MODULES_DIR_FULL}" "${VNDR_MODULES_DIR_FULL}"
 	
 	cat "${KDIR}"/modules.load.vendor_dlkm > "${DLKM_MODULES_LOAD}"
 	cat "${KDIR}"/modules.load.vendor_boot > "${VNDR_MODULES_LOAD}"
 	
-	echo -e "\n\e[1;32m[✓] Set up modules.load! \e[0m"
-
-	echo -e "\n\e[1;93m[*] Copying modules to respective modules directories by following modules.load! \e[0m"
 	while IFS= read -r modname; do
 		cp -p "${DIST_DIR}"/"${modname}" "${DLKM_MODULES_DIR_FULL}"/ 
 	done <"${DLKM_MODULES_LOAD}"
@@ -177,9 +145,7 @@ _depmod() {
 	while IFS= read -r modname; do
 		cp -p "${DIST_DIR}"/"${modname}" "${VNDR_MODULES_DIR_FULL}"/
 	done <"${VNDR_MODULES_LOAD}"
-	echo -e "\n\e[1;32m[✓] Copied modules to respective modules directories by following modules.load! \e[0m"
 
-	echo -e "\n\e[1;93m[*] Copying modules to respective modules directories by following the pre-determined array! \e[0m"
 	for mod in "${VENDOR_DLKM_EXTRA[@]}"; do
 		cp -p "${DIST_DIR}"/"${mod}" "${DLKM_MODULES_DIR_FULL}"/
 	done
@@ -187,9 +153,7 @@ _depmod() {
 	for mod in "${VENDOR_RAMDISK_EXTRA[@]}"; do
 		cp -p "${DIST_DIR}"/"${mod}" "${VNDR_MODULES_DIR_FULL}"/
 	done
-	echo -e "\n\e[1;32m[✓] Copied modules to respective modules directories by following the pre-determined array! \e[0m"
 
-	echo -e "\n\e[1;93m[*] Generating fs_config and file_contexts for vendor_dlkm modules! \e[0m"
 	cat <<EOF >"${AK3}"/config/vendor_dlkm_fs_config
 / 0 0 0755
 vendor_dlkm/ 0 0 0755
@@ -202,45 +166,36 @@ vendor_dlkm/etc/fs_config_files 0 0 0644
 vendor_dlkm/lib 0 0 0755
 vendor_dlkm/lib/modules 0 0 0755
 EOF
+
 	cat <<EOF >"${AK3}"/config/vendor_dlkm_file_contexts
 / u:object_r:vendor_file:s0
 /vendor_dlkm(/.*)? u:object_r:vendor_file:s0
 /vendor_dlkm/etc(/.*)? u:object_r:vendor_configs_file:s0
 EOF
-	echo -e "\n\e[1;32m[✓] Generated fs_config and file_contexts for vendor_dlkm modules! \e[0m"
-	echo -e "\n\e[1;93m[*] Performing depmod and creating a XZ-compressed tarball for vendor_dlkm modules! \e[0m"
+
 	depmod -b "${DLKM_DIR}" 0.0
 	cp -p "${DLKM_DIR}"/"${DEPMOD_DIR}"/modules.{alias,dep,softdep} "${DLKM_MODULES_DIR_FULL}"/
-	# Append modules and modules.* configuration files to vendor_dlkm_fs_config
+
 	for file in "${DLKM_MODULES_DIR_FULL}"/*; do
-		echo "vendor_dlkm/lib/modules/$(basename "${file}") 0 0 0644" >>"${AK3}"/config/vendor_dlkm_fs_config
+		echo "vendor_dlkm/lib/modules/$(basename "${file}") 0 0 0644" >> "${AK3}"/config/vendor_dlkm_fs_config
 	done
+
 	sed -i -e 's|\([^: ]*lib/modules/[^: ]*\)|/\1|g' "${DLKM_MODULES_DIR_FULL}"/modules.dep
 	tar -cvpf - -C "${DLKM_DIR}/${DEPMOD_DIR}/vendor" lib/ | xz -9e -T0 >"${DIST_DIR}/dlkm.tar.xz"
-	echo -e "\n\e[1;32m[✓] Performed depmod and created a XZ-compressed tarball for vendor_dlkm modules! \e[0m"
 
-	echo -e "\n\e[1;93m[*] Performing depmod and creating a LZ4-compressed CPIO archive for vendor_ramdisk modules! \e[0m"
 	depmod -b "${VNDR_DIR}" 0.0
 	cp -p "${VNDR_DIR}"/"${DEPMOD_DIR}"/modules.{alias,dep,softdep} "${VNDR_MODULES_DIR_FULL}"/
 	sed -i -e 's|\([^: ]*lib/modules/[^: ]*\)|/\1|g' "${VNDR_MODULES_DIR_FULL}"/modules.dep
-	find "${VNDR_DIR}"/"${DEPMOD_DIR}"/lib | sort | sed "s|^${VNDR_DIR}/${DEPMOD_DIR}/||" |
-		(cd "${VNDR_DIR}"/"${DEPMOD_DIR}" && cpio -o -H newc) | lz4 -l -12 --favor-decSpeed >"${DIST_DIR}/dlkm.cpio.lz4" 
-	echo -e "\n\e[1;32m[✓] Performed depmod and created a LZ4-compressed CPIO archive for vendor_ramdisk modules! \e[0m"
+	find "${VNDR_DIR}"/"${DEPMOD_DIR}"/lib | sort | sed "s|^${VNDR_DIR}/${DEPMOD_DIR}/||" | (cd "${VNDR_DIR}"/"${DEPMOD_DIR}" && cpio -o -H newc) | lz4 -l -12 --favor-decSpeed >"${DIST_DIR}/dlkm.cpio.lz4"
 
-	echo -e "\n\e[1;93m[*] Installing updated modules.load.recovery to ${AK3}! \e[0m"
 	cat "${KDIR}"/modules.load.recovery > "${AK3}"/config/modules.load.recovery
-	echo -e "\n\e[1;32m[✓] Installed updated modules.load.recovery to ${AK3}! \e[0m"
-
 }
 
-# A function to build out-of-tree modules.
 mod() {
 	rgn
-	echo -e "\n\e[1;93m[*] Building modules! \e[0m"
 	make -j"$PROCS" "${MAKE[@]}" modules
 	make "${MAKE[@]}" INSTALL_MOD_PATH="${OUT_DIR}"/modules modules_install
-	echo -e "\n\e[1;32m[✓] Built modules! \e[0m"
-	echo -e "\n\e[1;93m[*] Copying modules files! \e[0m"
+
 	MOD=$(find "${OUT_DIR}"/modules -type f -name "*.ko")
 	for FILE in ${MOD}; do
 		cp -p "${FILE}" "${DIST_DIR}"/
@@ -248,42 +203,27 @@ mod() {
 		OBJCOPY="${KDIR}"/clang/bin/llvm-objcopy
 		"${OBJCOPY}" --strip-debug "${DIST_DIR}"/"${FILENAME}"
 	done
-	echo -e "\n\e[1;32m[✓] Copied modules files! \e[0m"
+
 	_depmod
 }
 
-# A function to build kernel UAPI kernel headers.
 hdr() {
 	rgn
-	echo -e "\n\e[1;93m[*] Building UAPI kernel headers! \e[0m"
 	make -j"$PROCS" "${MAKE[@]}" INSTALL_HDR_PATH="${OUT_DIR}"/kernel_uapi_headers/usr headers_install
 	find "${OUT_DIR}"/kernel_uapi_headers '(' -name ..install.cmd -o -name .install ')' -exec rm '{}' +
 	tar -czf "${OUT_DIR}"/kernel-uapi-headers.tar.gz --directory="${OUT_DIR}"/kernel_uapi_headers usr/
-	echo -e "\n\e[1;32m[✓] Built UAPI kernel headers! \e[0m"
-	echo -e "\n\e[1;93m[*] Copying UAPI kernel headers! \e[0m"
 	cp -p "${OUT_DIR}"/kernel-uapi-headers.tar.gz "${DIST_DIR}"/
-	echo -e "\n\e[1;32m[✓] Copied UAPI kernel headers! \e[0m"
 }
 
-# A function to modify LTO mode for builds. [thin|full] ThinLTO, FullLTO.
 lto() {
-
-	echo -e "\n\e[1;93m[*] Modifying LTO mode to ${1}! \e[0m"
-
 	if [[ ${1} == "full" ]]; then
 		"${KDIR}"/scripts/config --file "${KDIR}"/arch/arm64/configs/"${CONFIG}" -e LTO_CLANG_FULL -d LTO_CLANG_THIN
-	elif [[ ${1} == "thin" ]]; then
+	else [[ ${1} == "thin" ]]; then
 		"${KDIR}"/scripts/config --file "${KDIR}"/arch/arm64/configs/"${CONFIG}" -d LTO_CLANG_FULL -e LTO_CLANG_THIN
-	else
-		abort "Failed to set LTO mode! Expected: 'full' or 'thin'"
 	fi
-
-	echo -e "\n\e[1;32m[✓] Modified LTO mode to ${1}! \e[0m"
 }
 
-# A function to build an AnyKernel3 zip.
 mkzip() {
-	echo -e "\n\e[1;93m[*] Building zip! \e[0m"
 	cat "${DIST_DIR}"/mt6855.dtb >"${AK3}"/dtb
 	cp "${DIST_DIR}"/dtbo.img "${AK3}"/dtbo.img
 	cp -p "${DIST_DIR}"/Image.gz "${AK3}"/
@@ -291,35 +231,24 @@ mkzip() {
 	cp -p "${DIST_DIR}"/dlkm.tar.xz "${AK3}"/modules/
 	cd "${AK3}"
 	zip -r9 "$zipn".zip . -x ".git*" -x "*.zip"
-	echo -e "\n\e[1;32m[✓] Built zip! \e[0m"
 }
 
-# A function to build specific objects.
 obj() {
 	rgn
-	echo -e "\n\e[1;93m[*] Building ${1}! \e[0m"
 	make -j"$PROCS" "${MAKE[@]}" "${1}"
-	echo -e "\n\e[1;32m[✓] Built ${1}! \e[0m"
 }
 
-# A function to build external modules.
 extmod() {
 	rgn
-	echo -e "\n\e[1;93m[*] Building ${1} as an external module! \e[0m"
 	make -j"$PROCS" "${MAKE[@]}" modules_prepare
 	make -j"$PROCS" "${MAKE[@]}" M="${1}" modules
-	echo -e "\n\e[1;32m[✓] Built ${1} as an external module! \e[0m"
 }
 
-# A function to uprev localversion in defconfig.
 upr() {
-	echo -e "\n\e[1;93m[*] Bumping localversion to -DragonHeartRE-${1}! \e[0m"
 	"${KDIR}"/scripts/config --file "${KDIR}"/arch/arm64/configs/"${CONFIG}" --set-str CONFIG_LOCALVERSION "-DragonHeartRE-${1}"
 	rgn
-	echo -e "\n\e[1;32m[✓] Bumped localversion to -DragonHeartRE-${1}! \e[0m"
 }
 
-# A function to showcase the options provided for args-based usage.
 helpmenu() {
 	echo -e "\n\e[1m
 usage: bash $0 <arg>
@@ -350,8 +279,8 @@ example: bash $0 --lto=thin
 
 # A function to setup menu-based usage.
 ndialog() {
-	HEIGHT=16
-	WIDTH=30
+	HEIGHT=26
+	WIDTH=40
 	CHOICE_HEIGHT=20
 	BACKTITLE="Yet Another Kernel Builder"
 	TITLE="YAKB v2.0"
