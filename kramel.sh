@@ -92,7 +92,7 @@ VENDOR_RAMDISK_EXTRA=(
 
 if [ ! -f "${KDIR}/clang/bin/clang" ]; then
 	mkdir -p "${KDIR}"/clang
-		curl -sL https://github.com/LineageOS/android_prebuilts_clang_kernel_linux-x86_clang-r416183b/archive/refs/heads/lineage-20.0.tar.gz | tar -xzf - -C "${KDIR}"/clang --strip-components=1
+		curl -L https://github.com/LineageOS/android_prebuilts_clang_kernel_linux-x86_clang-r416183b/archive/refs/heads/lineage-20.0.tar.gz | tar -xzf - -C "${KDIR}"/clang --strip-components=1
 fi
 
 MAKE+=(
