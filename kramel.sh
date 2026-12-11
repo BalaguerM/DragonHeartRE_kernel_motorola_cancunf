@@ -10,15 +10,10 @@
 # Everyone is permitted to copy and distribute verbatim copies
 # of this license document, but changing it is not allowed.
 
-# Some Placeholders: [!] [*] [✓] [✗]
-
 export CONFIG=dragonheart_defconfig
 export KDIR=$(pwd)
-export DATE=$(date +"%Y-%m-%d")
 export CODENAME="cancunf"
 export re="rc"
-
-export PROCS=$(nproc --all)
 
 OUT_DIR="${KDIR}/out"
 DIST_DIR="${OUT_DIR}/dist"
@@ -35,7 +30,6 @@ DLKM_MODULES_LOAD="${DLKM_MODULES_DIR_FULL}/modules.load"
 VNDR_MODULES_LOAD="${VNDR_MODULES_DIR_FULL}/modules.load"
 
 VERSION=$(grep ver= version | cut -d= -f2)
-zipn=DragonHeartRE-"${CODENAME}"-"${VERSION}"
 
 VENDOR_DLKM_EXTRA=(
 	bq25980_mmi.ko
@@ -94,7 +88,6 @@ MAKE+=(
 	O="${OUT_DIR}"
 	LLVM="${KDIR}"/clang/bin/
 )
-LINKER="${KDIR}/clang/bin/ld.lld"
 
 clean() {
 	rm -rf "${OUT_DIR}"
@@ -117,8 +110,7 @@ mcfg() {
 
 img() {
 	rgn
-	BUILD_START=$(date +"%s")
-	make -j"$PROCS" "${MAKE[@]}"
+	make -j"$(nproc --all)" "${MAKE[@]}"
 	if [ -f "${OUT_DIR}/arch/arm64/boot/Image.gz" ]; then
 		cp -p "${OUT_DIR}"/arch/arm64/boot/{Image.gz,dtbo.img,dts/mediatek/mt6855.dtb} "${DIST_DIR}"/
 	fi
@@ -126,7 +118,7 @@ img() {
 
 dtb() {
 	rgn
-	make -j"$PROCS" "${MAKE[@]}" mediatek/mt6855.dtb dtbo.img
+	make -j"$(nproc --all)" "${MAKE[@]}" mediatek/mt6855.dtb dtbo.img
 	cp -p "${OUT_DIR}"/arch/arm64/boot/dts/mediatek/mt6855.dtb "${OUT_DIR}"/arch/arm64/boot/dtbo.img "${DIST_DIR}"/
 }
 
@@ -193,7 +185,7 @@ EOF
 
 mod() {
 	rgn
-	make -j"$PROCS" "${MAKE[@]}" modules
+	make -j"$(nproc --all)" "${MAKE[@]}" modules
 	make "${MAKE[@]}" INSTALL_MOD_PATH="${OUT_DIR}"/modules modules_install
 
 	MOD=$(find "${OUT_DIR}"/modules -type f -name "*.ko")
@@ -209,7 +201,7 @@ mod() {
 
 hdr() {
 	rgn
-	make -j"$PROCS" "${MAKE[@]}" INSTALL_HDR_PATH="${OUT_DIR}"/kernel_uapi_headers/usr headers_install
+	make -j"$(nproc --all)" "${MAKE[@]}" INSTALL_HDR_PATH="${OUT_DIR}"/kernel_uapi_headers/usr headers_install
 	find "${OUT_DIR}"/kernel_uapi_headers '(' -name ..install.cmd -o -name .install ')' -exec rm '{}' +
 	tar -czf "${OUT_DIR}"/kernel-uapi-headers.tar.gz --directory="${OUT_DIR}"/kernel_uapi_headers usr/
 	cp -p "${OUT_DIR}"/kernel-uapi-headers.tar.gz "${DIST_DIR}"/
@@ -230,18 +222,18 @@ mkzip() {
 	cp -p "${DIST_DIR}"/dlkm.cpio.lz4 "${AK3}"/modules/
 	cp -p "${DIST_DIR}"/dlkm.tar.xz "${AK3}"/modules/
 	cd "${AK3}"
-	zip -r9 "$zipn".zip . -x ".git*" -x "*.zip"
+	zip -r9 DragonHeartRE-"${CODENAME}"-"${VERSION}".zip . -x ".git*" -x "*.zip"
 }
 
 obj() {
 	rgn
-	make -j"$PROCS" "${MAKE[@]}" "${1}"
+	make -j"$(nproc --all)" "${MAKE[@]}" "${1}"
 }
 
 extmod() {
 	rgn
-	make -j"$PROCS" "${MAKE[@]}" modules_prepare
-	make -j"$PROCS" "${MAKE[@]}" M="${1}" modules
+	make -j"$(nproc --all)" "${MAKE[@]}" modules_prepare
+	make -j"$(nproc --all)" "${MAKE[@]}" M="${1}" modules
 }
 
 upr() {
