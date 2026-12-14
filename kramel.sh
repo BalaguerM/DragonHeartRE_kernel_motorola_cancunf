@@ -346,7 +346,6 @@ ndialog() {
 		lt=$(cat .l)
 		if [ -z "${lt}" ]; then
 			rm .l
-			abort "No input detected!"
 		fi
 		lto "${lt}"
 		rm .l
@@ -383,7 +382,6 @@ ndialog() {
 		ver=$(cat .t)
 		if [ -z "${ver}" ]; then
 			rm .t
-			abort "No input detected!"
 		fi
 		upr "${ver}"
 		rm .t
@@ -410,7 +408,6 @@ ndialog() {
 		ob=$(cat .f)
 		if [ -z "${ob}" ]; then
 			rm .f
-			abort "No input detected!"
 		fi
 		obj "${ob}"
 		rm .f
@@ -427,7 +424,6 @@ ndialog() {
 		ex=$(cat .e)
 		if [ -z "${ex}" ]; then
 			rm .e
-			abort "No input detected!"
 		fi
 		extmod "${ex}"
 		rm .e
